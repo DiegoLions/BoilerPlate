@@ -1,5 +1,14 @@
 import repo from '../repositories/user.repository.js';
 import createError from '../utils/app-error.js';
+import bcrypt from "bcrypt"
+import jwt from 'jsonwebtoken';
+
+
+ function generateToken (data){
+  const secret = process.env.JWT_SECRET;
+  const token = jwt.sign(data, secret, {expiresIn: '1h'})
+  return token
+}
 
 function ensureValidPayload({ name, email, password }) {
   if (!name?.trim()) throw createError('Nome é obrigatório.', 400);
@@ -15,12 +24,39 @@ export default {
     const existing = await repo.findByEmail(data.email);
     if (existing) throw createError('E-mail já cadastrado.', 409);
 
+  const hashPassword = await bcrypt.hash(data.password, 10);
+
     return repo.create({
       name: data.name.trim(),
       email: data.email.trim().toLowerCase(),
-      password: data.password,
+      password: hashPassword,
     });
   },
+
+
+  async loginUser(data){
+    const existing = await repo.findByEmail(data.email)
+
+    if(!existing){
+      throw createError('user not found', 404);
+    }
+    const inputPassword = data.password
+
+   const isValidPassword = await bcrypt.compare(inputPassword, existing.password)
+
+   if(isValidPassword){
+    const user = {
+      email: existing.email,
+      id: existing._id
+    }
+  const token = generateToken(user)
+  return token
+
+  }},
+
+
+
+
 
   async listUsers() {
     return repo.findAll();
